@@ -1,0 +1,61 @@
+name: Update 23.07 release notes
+on:
+  push:
+    branches: ['release-notes/2307-install-commands']
+permissions:
+  contents: write
+jobs:
+  update-notes:
+    runs-on: ubuntu-latest
+    if: github.repository == 's-gor/sg-gateway-release'
+    steps:
+      - name: Update only release description
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/notes.md <<'SG_RELEASE_NOTES_EOF'
+          ## SG-Gateway 23.07
+          
+          - Обновлены ядра и транспортные протоколы.
+          - Полный установщик со встроенными ядрами.
+          - Cascade: девять транспортов, выбор четырёх рабочих каналов.
+          - Поддержка Cascade с HTTPS и без HTTPS.
+          - Интеграция Cascade и WARP в Routing.
+          - Независимая маршрутизация IPv4 и IPv6.
+          - Исправлены ошибки Nginx и Mihomo.
+          - Улучшены установка, полное удаление и повторная установка.
+          
+          Пройден 1571 автоматический тест. Все шесть заданий GitHub Actions завершились успешно. Работа проверена на двух реальных серверах, включая перезагрузку и переключение маршрутизации.
+          
+          Длительная стабильность продолжает проверяться.
+          
+          ## Установка SG-Gateway 23.07
+          
+          ```bash
+          cd ~
+          wget -q --show-progress -O SG-Gateway-23.07.run https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SG-Gateway-23.07.run && sudo bash SG-Gateway-23.07.run
+          ```
+          
+          ## Полное удаление SG-Gateway
+          
+          ```bash
+          cd ~
+          wget -q --show-progress -O SG-Gateway-23.07-UNINSTALL.sh https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SG-Gateway-23.07-UNINSTALL.sh && sudo bash SG-Gateway-23.07-UNINSTALL.sh
+          ```
+          
+          Для подтверждения введите `DELETE SG-GATEWAY`.
+          
+          **Внимание:** удаляются настройки, клиенты, ключи, сертификаты SG-Gateway и резервные копии. Сохраните нужные данные до удаления.
+          
+          После полного удаления рекомендуется перезагрузить сервер:
+          
+          ```bash
+          sudo reboot
+          ```
+          
+          [Руководство Cascade](https://github.com/s-gor/sg-gateway-release/blob/main/CASCADE.md)
+          
+          SG_RELEASE_NOTES_EOF
+          gh release edit v0.1.0-023.07 --repo s-gor/sg-gateway-release --notes-file /tmp/notes.md
+          gh release view v0.1.0-023.07 --repo s-gor/sg-gateway-release --json body --jq .body > /tmp/actual.md
+          python3 -c 'from pathlib import Path; assert Path("/tmp/notes.md").read_text().strip() == Path("/tmp/actual.md").read_text().strip()'
