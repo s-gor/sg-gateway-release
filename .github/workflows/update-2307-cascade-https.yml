@@ -1,0 +1,76 @@
+name: Update 23.07 Cascade documentation
+on:
+  push:
+    branches: ['release-notes/2307-cascade-https']
+permissions:
+  contents: write
+jobs:
+  update-notes:
+    runs-on: ubuntu-latest
+    if: github.repository == 's-gor/sg-gateway-release'
+    steps:
+      - name: Update release description only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/notes.md <<'SG_RELEASE_NOTES_EOF'
+          ## SG-Gateway 23.07
+          
+          - Обновлены ядра и транспортные протоколы.
+          - Полный установщик со встроенными ядрами.
+          - Cascade: девять транспортов, выбор четырёх рабочих каналов.
+          - Полноценный Cascade с HTTPS; без HTTPS доступен ограниченный режим.
+          - Интеграция Cascade и WARP в Routing.
+          - Независимая маршрутизация IPv4 и IPv6.
+          - Исправлены ошибки Nginx и Mihomo.
+          - Улучшены установка, полное удаление и повторная установка.
+          
+          Пройден 1571 автоматический тест. Все шесть заданий GitHub Actions завершились успешно. Работа проверена на двух реальных серверах, включая перезагрузку и переключение маршрутизации.
+          
+          Длительная стабильность продолжает проверяться.
+          
+          ## Cascade — двухсерверная маршрутизация
+          
+          **Клиент → Gateway A (входной сервер) → Gateway B (выходной сервер) → Интернет.**
+          
+          Протокол подключения клиента и межсерверный транспорт выбираются независимо. Из девяти реализованных транспортов можно выбрать четыре канала и установить порядок их приоритета. В каждый момент используется один активный канал, а остальные служат резервом. Routing позволяет направлять через Cascade весь подходящий трафик или только выбранные ресурсы; IPv4 и IPv6 настраиваются отдельно.
+          
+          **ВАЖНО: настоятельно рекомендуем настроить HTTPS на обоих серверах сразу после установки SG-Gateway, до создания и импорта config Cascade.** Без HTTPS Cascade работает только в ограниченном режиме: доступны четыре базовых транспорта, недоступны пять дополнительных TLS-транспортов, а защищённая синхронизация состояния Gateway A/B не работает в полном объёме. Для полноценной и корректной работы всех функций Cascade необходимы действующие HTTPS и сертификат. Если config был создан до настройки HTTPS, скачайте новый config на Gateway B и импортируйте его на Gateway A.
+          
+          1. Настройте HTTPS на обоих серверах.
+          2. На Gateway B создайте и скачайте config Cascade.
+          3. На Gateway A импортируйте config, выберите четыре канала, сохраните порядок, проверьте каналы и включите Cascade.
+          4. В Routing выберите нужную схему, нажмите «Проверить», затем «Применить». На Gateway B оставьте обычный доступ, если нужен его собственный внешний IP.
+          
+          Не публикуйте config Cascade: он содержит данные доступа.
+          
+          ## Установка SG-Gateway 23.07
+          
+          ```bash
+          cd ~
+          wget -q --show-progress -O SG-Gateway-23.07.run https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SG-Gateway-23.07.run && sudo bash SG-Gateway-23.07.run
+          ```
+          
+          ## Полное удаление SG-Gateway
+          
+          ```bash
+          cd ~
+          wget -q --show-progress -O SG-Gateway-23.07-UNINSTALL.sh https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SG-Gateway-23.07-UNINSTALL.sh && sudo bash SG-Gateway-23.07-UNINSTALL.sh
+          ```
+          
+          Для подтверждения введите `DELETE SG-GATEWAY`.
+          
+          **Внимание:** удаляются настройки, клиенты, ключи, сертификаты SG-Gateway и резервные копии. Сохраните нужные данные до удаления.
+          
+          После полного удаления рекомендуется перезагрузить сервер:
+          
+          ```bash
+          sudo reboot
+          ```
+          
+          [Руководство Cascade](https://github.com/s-gor/sg-gateway-release/blob/main/CASCADE.md)
+          
+          SG_RELEASE_NOTES_EOF
+          gh release edit v0.1.0-023.07 --repo s-gor/sg-gateway-release --notes-file /tmp/notes.md
+          gh release view v0.1.0-023.07 --repo s-gor/sg-gateway-release --json body --jq .body > /tmp/actual.md
+          python3 -c 'from pathlib import Path; assert Path("/tmp/notes.md").read_text().strip() == Path("/tmp/actual.md").read_text().strip()'
