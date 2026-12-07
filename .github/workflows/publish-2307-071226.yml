@@ -1,0 +1,76 @@
+name: Publish 23.07.071226 verified Candidate16
+on:
+  push:
+    branches: ['publish/2307-071226']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 's-gor/sg-gateway-release'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v0.1.0-023.07
+      SOURCE_REPO: s-gor/sg-gateway-v23
+      ARTIFACT_ID: '16052923529'
+      SOURCE_RUN: '47807247906'
+      ARTIFACT_SHA: b879602bb64a7f2ef9c00e6f4f94e7160be7a384b31a1ceb4081ddfdff60e0f5
+      ORIGINAL: SG-Gateway-0.1.0-023.07-SOURCE-CANDIDATE16.run
+      NEW: SG-Gateway-23.07.071226.run
+      NEW_SHA: 056c20c229b4ac9a3a14075f442e8150a193fc96606f8cfa7cba54d001cf7670
+      OLD: SG-Gateway-23.07.run
+      OLD_SHA: 1201f0c783c915e3c1316f33d1417933daae19171821b67dd2b8d1ea2875e90a
+      BACKUP: SG-Gateway-23.07-ROLLBACK-061226.run
+      UNINSTALL_SHA: a8e6699bee60e341934b0e0955e9312796d716d5053cdf32c7cc82235e992c9d
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch exact published source artifact; no rebuild
+        run: |
+          set -Eeuo pipefail
+          mkdir -p /tmp/sg-release
+          cd /tmp/sg-release
+          URL="https://api.github.com/repos/$SOURCE_REPO/actions/artifacts/$ARTIFACT_ID/zip"
+          if ! curl -fL --retry 1 --max-time 180 "$URL" -o candidate.zip; then
+            gh api "repos/$SOURCE_REPO/actions/artifacts/$ARTIFACT_ID/zip" > candidate.zip
+          fi
+          echo "$ARTIFACT_SHA  candidate.zip" | sha256sum -c -
+          unzip -q candidate.zip
+          echo "$NEW_SHA  $ORIGINAL" | sha256sum -c -
+          bash "$ORIGINAL" --verify-only
+          cp "$ORIGINAL" "$NEW"
+          echo "$NEW_SHA  $NEW" | sha256sum -c -
+      - name: Verify previous release assets and publish new exact bytes
+        run: |
+          set -Eeuo pipefail
+          cd /tmp/sg-release
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets > before.json
+          python3 - <<'PY'
+          import json, os
+          assets = {x["name"]: x for x in json.load(open("before.json"))["assets"]}
+          assert os.environ["OLD"] in assets or os.environ["BACKUP"] in assets
+          assert "SG-Gateway-23.07-UNINSTALL.sh" in assets
+          PY
+          mkdir -p previous
+          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$OLD" --dir previous; then
+            echo "$OLD_SHA  previous/$OLD" | sha256sum -c -
+          else
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$BACKUP" --dir previous
+            echo "$OLD_SHA  previous/$BACKUP" | sha256sum -c -
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SG-Gateway-23.07-UNINSTALL.sh --dir previous
+          echo "$UNINSTALL_SHA  previous/SG-Gateway-23.07-UNINSTALL.sh" | sha256sum -c -
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx "$NEW"; then
+            gh release upload "$TAG" "$NEW" --repo "$GITHUB_REPOSITORY"
+          fi
+          mkdir -p verify
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NEW" --dir verify
+          echo "$NEW_SHA  verify/$NEW" | sha256sum -c -
+          # Keep the original binary for rollback in the same release.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx "$OLD"; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/840772397" -f "name=$BACKUP" -f "label=Предыдущий RUN — откат 06.12.2026" >/dev/null
+          fi
+          printf '%s  %s\n%s  %s\n%s  %s\n' "$NEW_SHA" "$NEW" "$OLD_SHA" "$BACKUP" "$UNINSTALL_SHA" "SG-Gateway-23.07-UNINSTALL.sh" > SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title 'SG-Gateway 23.07.071226' --notes-file "$GITHUB_WORKSPACE/RELEASE-071226.md"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,name,url
