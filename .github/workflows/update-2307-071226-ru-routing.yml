@@ -1,0 +1,23 @@
+name: Document 23.07.071226 RU routing
+on:
+  push:
+    branches: ['release-notes/2307-071226-ru-routing']
+permissions:
+  contents: write
+jobs:
+  docs:
+    if: github.repository == 's-gor/sg-gateway-release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update release description without changing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh release view v0.1.0-023.07 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | map({name,digest,size}) | sort_by(.name)' > /tmp/before.json
+          gh release edit v0.1.0-023.07 --repo "$GITHUB_REPOSITORY" --notes-file RELEASE-071226.md
+          gh release view v0.1.0-023.07 --repo "$GITHUB_REPOSITORY" --json body --jq .body > /tmp/actual.md
+          python3 -c 'from pathlib import Path; assert Path("RELEASE-071226.md").read_text().strip() == Path("/tmp/actual.md").read_text().strip()'
+          gh release view v0.1.0-023.07 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | map({name,digest,size}) | sort_by(.name)' > /tmp/after.json
+          cmp /tmp/before.json /tmp/after.json
