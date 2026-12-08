@@ -1,6 +1,6 @@
 # SG-Gateway 23.07
 
-**Публичный выпуск — 6 декабря 2026 года. Обновление — 7 декабря 2026 года (23.07.071226).**
+**Публичный выпуск — 6 декабря 2026 года. Обновление — 8 декабря 2026 года (23.07.081226).**
 
 [Скачать SG-Gateway 23.07](https://github.com/s-gor/sg-gateway-release/releases/tag/v0.1.0-023.07) · [Руководство Cascade](CASCADE.md)
 
@@ -21,14 +21,10 @@ SG-Gateway — серверная панель управления сетевы
 
 ```bash
 cd ~
-wget https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SG-Gateway-23.07.071226.run
-wget https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SHA256SUMS.txt
-grep '  SG-Gateway-23.07.071226.run$' SHA256SUMS.txt | sha256sum -c -
-bash SG-Gateway-23.07.071226.run --verify-only
-sudo bash SG-Gateway-23.07.071226.run
+wget -q -O SG-Gateway-0.1.0-023.07.081226.run https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SG-Gateway-0.1.0-023.07.081226.run && echo '71e6ed3a77db770ab124ac80f60e91dac90c9d3a238fc65d339d9dc02aba166f  SG-Gateway-0.1.0-023.07.081226.run' | sha256sum -c --quiet - && sudo bash SG-Gateway-0.1.0-023.07.081226.run
 ```
 
-Ядра встроены в RUN; для установки системных зависимостей может потребоваться интернет. Перед обновлением существующего сервера сохраните резервную копию.
+Скачивание и проверка SHA-256 выполняются без служебного вывода; при ошибке установка не запускается. Ядра встроены в RUN; для установки системных зависимостей может потребоваться интернет. Перед обновлением существующего сервера сохраните резервную копию.
 
 ## Полное удаление
 
@@ -36,9 +32,7 @@ sudo bash SG-Gateway-23.07.071226.run
 
 ```bash
 cd ~
-wget https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SG-Gateway-23.07-UNINSTALL.sh
-grep '  SG-Gateway-23.07-UNINSTALL.sh$' SHA256SUMS.txt | sha256sum -c -
-sudo bash SG-Gateway-23.07-UNINSTALL.sh
+wget -q -O SG-Gateway-23.07-UNINSTALL.sh https://github.com/s-gor/sg-gateway-release/releases/download/v0.1.0-023.07/SG-Gateway-23.07-UNINSTALL.sh && echo 'a8e6699bee60e341934b0e0955e9312796d716d5053cdf32c7cc82235e992c9d  SG-Gateway-23.07-UNINSTALL.sh' | sha256sum -c --quiet - && sudo bash SG-Gateway-23.07-UNINSTALL.sh
 ```
 
 ## Cascade и Routing
@@ -74,7 +68,11 @@ sudo bash SG-Gateway-23.07-UNINSTALL.sh
 
 ## Проверки и ограничения
 
-**Обновление 7 декабря 2026 г. — 23.07.071226 (Candidate16).**
+**Обновление 8 декабря 2026 г. — 23.07.081226 (Candidate18-FIX1).**
+
+Сборка прошла GitHub Actions. Восстановление реальных HTTPS-сертификатов и IPv6 Cascade требуют проверки на реальных серверах. Предыдущий RUN сохранён для отката.
+
+**Предыдущее обновление 7 декабря 2026 г. — 23.07.071226 (Candidate16).**
 
 - Cascade: постоянный heartbeat удалён; состояние передаётся при изменениях и проверяется на открытой странице.
 - Routing: восстановлен приоритет пользовательских правил, GeoSite и GeoIP разделены, исправлена стратегия IPOnDemand.
