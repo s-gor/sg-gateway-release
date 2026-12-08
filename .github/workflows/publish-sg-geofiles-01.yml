@@ -1,0 +1,27 @@
+name: Publish verified SG-GeoFiles panel and builder
+on:
+  push:
+    branches: [release/sg-geofiles-01-panel]
+    paths: [.github/workflows/publish-sg-geofiles-01.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: s-gor/sg-gateway-release
+    steps:
+      - name: Mirror exact verified package and builder
+        run: |
+          set -Eeuo pipefail
+          base=https://github.com/s-gor/sg-gateway-v23/releases/download/sg-geofiles-01-panel
+          for f in SG-Gateway-23.07-GEOFILES-HYBRID-01.run build_sg_geofiles.py SHA256SUMS.txt; do
+            curl -fsSL --retry 3 "$base/$f" -o "$f"
+          done
+          echo '4980af91bc4c852c61dcbcfdfba80060e30c2d97c3c7378259d86a84df623654  SHA256SUMS.txt' | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          echo '6ae9306da742027a86c1069e72a6192ba380434d6259a1b97a709a8784a7c0f2  SG-Gateway-23.07-GEOFILES-HYBRID-01.run' | sha256sum -c -
+          echo 'a90005d9146b68d363704755f7c1aadc268066abffb890fd0e3065085851705d  build_sg_geofiles.py' | sha256sum -c -
+          bash SG-Gateway-23.07-GEOFILES-HYBRID-01.run --verify-only
+          gh release create sg-geofiles-01-panel --target main --prerelease --latest=false --title 'SG-GeoFiles 01 — обновление панели 23.07.081226' --notes 'Проверены установка обновления, локальная сборка DAT, применение и откат на лабораторной машине с точным RUN 081226. Рабочие серверы не изменены. DAT создаются локально сборщиком; сторонние производные базы не распространяются. Прямое скачивание из будущего sg-geofiles и реальные двухсерверные Cascade/WARP испытания ещё предстоят.' SG-Gateway-23.07-GEOFILES-HYBRID-01.run build_sg_geofiles.py SHA256SUMS.txt
