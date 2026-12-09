@@ -1,0 +1,24 @@
+name: Refresh SG-Gateway release description
+on:
+  push:
+    branches: [release/2307-refresh-description]
+    paths: [.github/workflows/refresh-release-description.yml]
+permissions:
+  contents: write
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: s-gor/sg-gateway-release
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh public release description
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("README.md").read_text().replace("(CASCADE.md)", "(https://github.com/s-gor/sg-gateway-release/blob/main/CASCADE.md)")
+          Path("/tmp/notes.md").write_text(s)
+          PY
+          gh release edit v0.1.0-023.07 --title 'SG-Gateway 23.07' --notes-file /tmp/notes.md
