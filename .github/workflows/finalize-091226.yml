@@ -1,0 +1,36 @@
+name: Finalize verified SG-Gateway 23.07.091226
+on:
+  push:
+    branches: [release/091226-final]
+    paths: [.github/workflows/finalize-091226.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: s-gor/sg-gateway-release
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify published original and refresh release metadata
+        run: |
+          set -Eeuo pipefail
+          tmp="$(mktemp -d)"
+          cd "$tmp"
+          run=SG-Gateway-0.1.0-023.07.091226.run
+          uninstall=SG-Gateway-23.07-UNINSTALL.sh
+          gh release download v0.1.0-023.07 --pattern "$run" --pattern "$uninstall"
+          printf '%s  %s\n' 36ceccbfc641575598a757185ed3b86c3babb1a27b4a9df01563dd1113562747 "$run" a8e6699bee60e341934b0e0955e9312796d716d5053cdf32c7cc82235e992c9d "$uninstall" | sha256sum -c -
+          gh release view v0.1.0-023.07 --json assets --jq '.assets[].name' > asset-names
+          while IFS= read -r name; do
+            case "$name" in
+              "$run"|"$uninstall") ;;
+              *.run) gh release download v0.1.0-023.07 --pattern "$name" ;;
+            esac
+          done < asset-names
+          sha256sum -- *.run "$uninstall" > SHA256SUMS.txt
+          gh release upload v0.1.0-023.07 SHA256SUMS.txt --clobber
+          sed 's|(CASCADE.md)|(https://github.com/s-gor/sg-gateway-release/blob/main/CASCADE.md)|g' "$GITHUB_WORKSPACE/README.md" > notes.md
+          gh release edit v0.1.0-023.07 --title 'SG-Gateway 23.07.091226' --notes-file notes.md --latest
+          gh release view v0.1.0-023.07 --json assets,name
