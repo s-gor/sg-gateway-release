@@ -1,0 +1,56 @@
+name: Publish restore HTTPS FIX1 to public distribution
+on:
+  push:
+    branches: [release/2307-restore-https-fix1]
+    paths: [.github/workflows/publish-2307-restore-https-fix1.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: s-gor/sg-gateway-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Verify source release and publish exact RUN
+        run: |
+          set -Eeuo pipefail
+          tmp="$(mktemp -d)"
+          cd "$tmp"
+          run=SG-Gateway-0.1.0-023.07.091226-FIX1.run
+          base=https://github.com/s-gor/sg-gateway-v23/releases/download/23.07.091226-fix1
+          curl -fLsS --retry 8 --retry-all-errors --retry-delay 4 "$base/SHA256SUMS.txt" -o source-checksum.txt
+          curl -fLsS --retry 4 "$base/$run" -o "$run"
+          sha256sum -c source-checksum.txt
+          LC_ALL=C bash "$run" --verify
+          hash="$(sha256sum "$run" | cut -d' ' -f1)"
+          gh release upload v0.1.0-023.07 "$run"
+          actual="$(gh api repos/$GH_REPO/releases/tags/v0.1.0-023.07 --jq ".assets[] | select(.name == \"$run\") | .digest")"
+          test "$actual" = "sha256:$hash"
+          gh api repos/$GH_REPO/releases/tags/v0.1.0-023.07 --jq '.assets[] | select(.name | endswith(".run") or endswith(".sh")) | [.digest, .name] | @tsv' | sed 's/^sha256://;s/\t/  /' > SHA256SUMS.txt
+          gh release upload v0.1.0-023.07 SHA256SUMS.txt --clobber
+          cd "$GITHUB_WORKSPACE"
+          python3 - "$hash" <<'PY'
+          import sys
+          from pathlib import Path
+          p=Path("README.md")
+          s=p.read_text()
+          s=s.replace("Актуальная версия — 23.07.091226.","Актуальная версия — 23.07.091226 FIX1.")
+          s=s.replace("SG-Gateway-0.1.0-023.07.091226.run","SG-Gateway-0.1.0-023.07.091226-FIX1.run")
+          s=s.replace("36ceccbfc641575598a757185ed3b86c3babb1a27b4a9df01563dd1113562747",sys.argv[1])
+          s=s.replace("Установщик прошёл 1623 автоматических теста и восемь заданий GitHub Actions.","Исправлено переподключение терминала при восстановлении клиентов и HTTPS. Пройдены 1625 автоматических тестов и семь заданий целевой конфигурации Ubuntu 26.04.")
+          s=s.replace("На поддерживаемой Ubuntu x86-64","На Ubuntu 26.04 LTS x86-64")
+          p.write_text(s)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md
+          git commit -m 'Publish verified SG-Gateway 23.07.091226 FIX1'
+          git push origin HEAD:main
+          sed 's|(CASCADE.md)|(https://github.com/s-gor/sg-gateway-release/blob/main/CASCADE.md)|g' README.md > "$tmp/notes.md"
+          gh release edit v0.1.0-023.07 --title 'SG-Gateway 23.07.091226 FIX1' --notes-file "$tmp/notes.md" --latest
+          echo "PUBLIC RUN VERIFIED: $hash  $run"
