@@ -1,0 +1,32 @@
+name: Publish verified 23.07.121226 IPv6 supplement
+on:
+  push:
+    branches: [publish/2307-121226-ipv6]
+    paths: [.github/workflows/publish-2307-121226.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: s-gor/sg-gateway-release
+    steps:
+      - name: Download exact validated artifact and append installer
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd "$(mktemp -d)"
+          run=SG-Gateway-0.1.0-023.07.121226.run
+          old=SG-Gateway-0.1.0-023.07.111226-SHARED-ROUTING-LAB.run
+          hash=959bde9ee902aa42487f2a91fa4f641a7b59aed77595083a41639ccc778a8da8
+          gh api repos/s-gor/sg-gateway-v23/actions/artifacts/16558630411/zip > artifact.zip
+          unzip -p artifact.zip "$old" > "$run"
+          echo "$hash  $run" | sha256sum -c -
+          LC_ALL=C bash "$run" --verify
+          echo "$hash  $run" > SG-Gateway-0.1.0-023.07.121226-SHA256.txt
+          gh release upload v0.1.0-023.07 "$run" SG-Gateway-0.1.0-023.07.121226-SHA256.txt
+          actual="$(gh api repos/$GH_REPO/releases/tags/v0.1.0-023.07 --jq ".assets[] | select(.name == \"$run\") | .digest")"
+          test "$actual" = "sha256:$hash"
+          echo "PUBLIC RUN VERIFIED: $hash  $run"
